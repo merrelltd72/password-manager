@@ -6,7 +6,7 @@ plugins:
 
 AllCops:
   NewCops: enable
-  TargetRubyVersion: 3.x # match your Ruby version
+  TargetRubyVersion: 4.0 # match your Ruby version
   Exclude:
     - "db/schema.rb"
     - "db/migrate/**/*"
