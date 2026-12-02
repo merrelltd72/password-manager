@@ -7,8 +7,20 @@ class PasswordRemindersController < ApplicationController
     @password_reminders = current_user.password_reminders
   end
 
+  def show
+    @password_reminder = current_user.password_reminders.find_by(id: params[:id])
+    render json: @password_reminder, status: :ok if @password_reminder
+    render_error(:not_found, 'Password reminder not found') unless @password_reminder
+  end
+
   def create
-    @password_reminder = PasswordReminder.new(password_reminder_params)
+    account = current_user.accounts.find_by(id: password_reminder_params[:account_id])
+    render_error(:not_found, 'Account not found') unless account
+
+    @password_reminder = current_user.password_reminders.new(
+      account: account,
+      reminder_date: password_reminder_params[:reminder_date]
+    )
 
     if @password_reminder.save
       PasswordReminders::Delivery.schedule(@password_reminder)
@@ -22,13 +34,13 @@ class PasswordRemindersController < ApplicationController
         metadata: { account_id: @password_reminder.account_id, reminder_date: @password_reminder.reminder_date }
       )
     else
-      render json: { error: @password_reminder.errors.full_messages }, status: :unprocessable_content
+      render_error(:unprocessable_content, @password_reminder.errors.full_messages)
     end
   end
 
   private
 
   def password_reminder_params
-    params.expect(password_reminder: %i[account_id reminder_date]).merge(user_id: current_user.id)
+    params.expect(password_reminder: %i[account_id reminder_date])
   end
 end

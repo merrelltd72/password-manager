@@ -4,6 +4,9 @@
 class ProfilesController < ApplicationController
   before_action :authenticate_user
 
+  throttle 'profile-password', to: 5, within: 15.minutes, only: :update_password, by: -> { current_user.id }
+  throttle 'profile-destroy', to: 3, within: 1.hour, only: :destroy, by: -> { current_user.id }
+  throttle 'profile-sign-out-all', to: 10, within: 1.hour, only: :sign_out_all, by: -> { current_user.id }
   def show
     pref = current_user.user_preference || current_user.build_user_preference
 
@@ -47,38 +50,32 @@ class ProfilesController < ApplicationController
 
   def update_password
     unless current_user.authenticate(password_params[:current_password])
-      return render json: { errors: ['Current password is incorrect'] }, status: :unprocessable_content
+      return render_error(:unprocessable_content, 'Current password is incorrect')
     end
 
-    if current_user.update(
-      password: password_params[:new_password],
-      password_confirmation: password_params[:new_password_confirmation]
-    )
-      UserSession.for_user(current_user).active.each(&:revoke!)
-      jwt = issue_jwt(current_user.id)
-      cookies.signed[:jwt] = { value: jwt, httponly: true }
+    if current_user.update(password: password_params[:new_password],
+                           password_confirmation: password_params[:new_password_confirmation])
+      UserSession.revoke_all_for!(current_user)
+      write_auth_cookie(issue_jwt(current_user.id))
       render json: { message: 'Password updated successfully' }, status: :ok
     else
-      render json: { errors: current_user.errors.full_messages }, status: :unprocessable_content
+      render_error(:unprocessable_content, current_user.errors.full_messages)
     end
   end
 
   def destroy
-    return render json: { errors: ['Confirmation required.'] }, status: :unprocessable_content unless destroy_confirmed?
+    return render_error(:unprocessable_content, 'Confirmation required.') unless destroy_confirmed?
 
-    ActiveRecord::Base.transaction do
-      current_user.accounts.find_each(&:destroy!)
-      current_user.destroy!
-    end
-
+    current_user.destroy! # dependents cascade in order (Step 7)
     cookies.delete(:jwt)
     render json: { message: 'Account deletion successful' }, status: :ok
-  rescue ActiveRecord::RecordInvalid => e
-    render json: { errors: e.record.errors.full_messages }, status: :unprocessable_content
+  rescue ActiveRecord::RecordNotDestroyed, ActiveRecord::InvalidForeignKey => e
+    Rails.logger.error("Profile deletion failed for user #{current_user.id}: #{e.class}")
+    render_error(:unprocessable_content, 'Account could not be deleted')
   end
 
   def sign_out_all
-    UserSession.for_user(current_user).active.each(&:revoke!)
+    UserSession.revoke_all_for!(current_user)
     cookies.delete(:jwt)
     render json: { message: 'All sessions signed out successfully' }, status: :ok
   end
