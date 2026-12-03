@@ -15,7 +15,7 @@ module OriginVerification
   private
 
   def verify_request_origin!
-    return unless UNSAFE_METHODS.include?(request.method)
+    return unless UNSAFE_METHODS.include?(request.request_method)
     return if trusted_origin?
 
     render_error(:forbidden, 'invalid request origin')
@@ -23,7 +23,7 @@ module OriginVerification
 
   def trusted_origin?
     origin = request.origin
-    return false if origin.blank?
+    return request.headers['Sec-Fetch-Site'] != 'cross-site' if origin.blank?
 
     origin == request.base_url || Rails.configuration.x.allowed_origins.include?(origin)
   end

@@ -48,6 +48,10 @@ Shoulda::Matchers.configure do |config|
   end
 end
 RSpec.configure do |config|
+  # Rate limits are counted in an in-memory store during tests; reset it so
+  # requests from one example don't count against the next.
+  config.before { Rails.configuration.x.rate_limit_store.clear }
+
   # Remove this line if you're not using ActiveRecord or ActiveRecord fixtures
   config.fixture_paths = [
     Rails.root.join('spec/fixtures')

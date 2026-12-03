@@ -18,7 +18,7 @@ class SessionsController < ApplicationController
 
     if user
       jwt = issue_jwt(user.id)
-      cookies.signed[:jwt] = { value: jwt, httponly: true }
+      write_auth_cookie(jwt)
       render json: { email: user.email, user_id: user.id }, status: :created
     else
       render_error(:unauthorized, 'Invalid credentials')
@@ -30,7 +30,7 @@ class SessionsController < ApplicationController
   def oauth_callback
     user = authenticate_oauth(request.env['omniauth.auth'])
     jwt = issue_jwt(user.id)
-    cookies.signed[:jwt] = { value: jwt, httponly: true }
+    write_auth_cookie(jwt)
     render json: { email: user.email, user_id: user.id }, status: :created
   rescue StandardError
     render json: { error: 'Authentication failed' }, status: :internal_server_error
