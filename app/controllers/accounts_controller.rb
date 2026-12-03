@@ -67,7 +67,7 @@ class AccountsController < ApplicationController
 
   def upload_accounts
     uploaded_file = params[:file]
-    return render json: { error: 'No file uploaded' }, status: :bad_request unless uploaded_file
+    return render_error(:bad_request, 'No file uploaded') unless uploaded_file
 
     format = detect_format(uploaded_file.content_type)
     return render_error(:unsupported_media_type, 'Unsupported file type') unless format

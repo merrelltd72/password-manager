@@ -33,12 +33,12 @@ class SessionsController < ApplicationController
     write_auth_cookie(jwt)
     render json: { email: user.email, user_id: user.id }, status: :created
   rescue StandardError
-    render json: { error: 'Authentication failed' }, status: :internal_server_error
+    render_error(:internal_server_error, 'Authentication failed')
   end
 
   def oauth_failure
     error = params[:message].presence || 'Authentication failed'
-    render json: { error: error }, status: :unauthorized
+    render_error(:unauthorized, error)
   end
 
   def destroy

@@ -10,6 +10,8 @@ class ExportRun < ApplicationRecord
 
   before_validation :assign_download_token, on: :create
 
+  after_destroy_commit :remove_file
+
   scope :recent_first, -> { order(created_at: :desc) }
 
   def mark_processing!
@@ -42,5 +44,9 @@ class ExportRun < ApplicationRecord
 
   def assign_download_token
     self.download_token ||= SecureRandom.hex(24)
+  end
+
+  def remove_file
+    FileUtils.rm_f(file_path) if file_path.present?
   end
 end

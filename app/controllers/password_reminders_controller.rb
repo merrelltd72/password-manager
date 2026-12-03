@@ -15,7 +15,7 @@ class PasswordRemindersController < ApplicationController
 
   def create
     account = current_user.accounts.find_by(id: password_reminder_params[:account_id])
-    render_error(:not_found, 'Account not found') unless account
+    return render_error(:not_found, 'Account not found') unless account
 
     @password_reminder = current_user.password_reminders.new(
       account: account,

@@ -44,7 +44,7 @@ class ProfilesController < ApplicationController
     if ok
       show
     else
-      render json: { errors: combined_errors }, status: :unprocessable_content
+      render_error(:unprocessable_content, combined_errors)
     end
   end
 
