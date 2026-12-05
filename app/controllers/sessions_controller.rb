@@ -4,6 +4,10 @@
 # It supports both email/password authentication and OAuth authentication.
 # JWT tokens are used for session management, stored in HTTP-only cookies for security.
 class SessionsController < ApplicationController
+  throttle 'login-ip', to: 20, within: 5.minutes, only: :create
+  throttle 'login-email', to: 10, within: 15.minutes, only: :create,
+                          by: -> { params[:email].to_s.strip.downcase.presence || request.remote_ip }
+
   # user login method
   def create
     user = if request.env['omniauth.auth'].present?
@@ -14,27 +18,27 @@ class SessionsController < ApplicationController
 
     if user
       jwt = issue_jwt(user.id)
-      cookies.signed[:jwt] = { value: jwt, httponly: true }
+      write_auth_cookie(jwt)
       render json: { email: user.email, user_id: user.id }, status: :created
     else
-      render json: { error: 'Invalid credentials' }, status: :unauthorized
+      render_error(:unauthorized, 'Invalid credentials')
     end
   rescue StandardError
-    render json: { error: 'Authentication failed' }, status: :internal_server_error
+    render_error(:internal_server_error, 'Authentication failed')
   end
 
   def oauth_callback
     user = authenticate_oauth(request.env['omniauth.auth'])
     jwt = issue_jwt(user.id)
-    cookies.signed[:jwt] = { value: jwt, httponly: true }
+    write_auth_cookie(jwt)
     render json: { email: user.email, user_id: user.id }, status: :created
   rescue StandardError
-    render json: { error: 'Authentication failed' }, status: :internal_server_error
+    render_error(:internal_server_error, 'Authentication failed')
   end
 
   def oauth_failure
     error = params[:message].presence || 'Authentication failed'
-    render json: { error: error }, status: :unauthorized
+    render_error(:unauthorized, error)
   end
 
   def destroy
@@ -47,9 +51,10 @@ class SessionsController < ApplicationController
   def isloggedin
     return render json: { logged_in: false }, status: :unauthorized unless current_user
 
-    render json: { logged_in: true, user: current_user }, status: :ok
-  rescue JWT::DecodeError, JWT::ExpiredSignature
-    render json: { logged_in: false }, status: :unauthorized
+    render json: {
+      logged_in: true,
+      user: { id: current_user.id, username: current_user.username, email: current_user.email }
+    }, status: :ok
   end
 
   private

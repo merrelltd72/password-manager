@@ -2,10 +2,10 @@
 
 # User model representing an individual user of the application, including authentication and associations with accounts, reminders, and activity events.
 class User < ApplicationRecord
-  has_many :accounts
-  has_many :user_sessions, dependent: :destroy
+  has_many :accounts, dependent: :destroy
+  has_many :user_sessions, dependent: :delete_all
   has_many :password_reminders, dependent: :destroy
-  has_many :activity_events, dependent: :destroy
+  has_many :activity_events, dependent: :delete_all
   has_many :import_runs, dependent: :destroy
   has_many :export_runs, dependent: :destroy
   has_one :user_preference, dependent: :destroy
@@ -14,7 +14,8 @@ class User < ApplicationRecord
   has_secure_password
 
   # Validations for username and password Authentication
-  validates :email, presence: true, uniqueness: true
+  normalizes :email, with: ->(email) { email.strip.downcase }
+  validates :email, presence: true, uniqueness: { case_sensitive: false }
   validates :username, presence: true, uniqueness: true
 
   after_create :create_default_user_preference

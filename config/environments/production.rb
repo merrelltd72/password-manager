@@ -38,6 +38,9 @@ Rails.application.configure do
   # config.action_dispatch.x_sendfile_header = "X-Sendfile" # for Apache
   # config.action_dispatch.x_sendfile_header = "X-Accel-Redirect" # for NGINX
 
+  # If the app is behind a reverse proxy, this will prevent Rails from incorrectly determining the client IP address.
+  config.action_dispatch.trusted_proxies = %w[127.0.0.1 ::1]
+
   # Store uploaded files on the local file system (see config/storage.yml for options).
   config.active_storage.service = :local
 

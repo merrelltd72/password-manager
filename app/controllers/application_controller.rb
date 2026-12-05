@@ -2,8 +2,16 @@
 
 # Configuration for ActionController
 class ApplicationController < ActionController::Base
-  # protect_from_forgery with: :exception, unless: -> { request.format.json? }
-  protect_from_forgery with: :exception, unless: -> { request.format.json? }
+  include ErrorRendering
+  include OriginVerification
+  include RateLimiting
+
+  # Token CSRF still protects HTML forms. API requests (JSON or multipart) are
+  # covered by OriginVerification instead. This no longer relies on request.format,
+  # which a `format` param can change.
+  protect_from_forgery with: :exception, unless: :api_request?
+
+  JWT_TTL = 30.minutes
 
   def current_user
     return @current_user if defined?(@current_user)
@@ -19,10 +27,14 @@ class ApplicationController < ActionController::Base
   def authenticate_user
     return if current_user
 
-    render json: { error: 'Unauthorized' }, status: :unauthorized
+    render_error(:unauthorized, 'Unauthorized')
   end
 
   private
+
+  def api_request?
+    request.content_mime_type.in?([Mime[:json], Mime[:multipart_form]]) || request.format.json?
+  end
 
   def generate_jwt_token(token)
     JWT.decode(
@@ -50,9 +62,19 @@ class ApplicationController < ActionController::Base
     User.find_by(id: payload['user_id'])
   end
 
+  def write_auth_cookie(jwt)
+    cookies.signed[:jwt] = {
+      value: jwt,
+      httponly: true,
+      secure: Rails.env.production?,
+      same_site: :lax,
+      expires: JWT_TTL.from_now
+    }
+  end
+
   def issue_jwt(user_id)
     jti = SecureRandom.uuid
-    exp = 30.minutes.from_now
+    exp = JWT_TTL.from_now
 
     token = JWT.encode({ user_id: user_id, jti: jti, exp: exp.to_i },
                        jwt_secret_key, 'HS256')
