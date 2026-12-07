@@ -3,6 +3,7 @@
 # Controller for managing user accounts, including CRUD operations and bulk upload functionality.
 class AccountsController < ApplicationController
   before_action :authenticate_user
+  throttle 'account-upload', to: 10, within: 1.hour, only: :upload_accounts, by: -> { current_user.id }
   before_action :set_account, only: %i[show update destroy]
 
   # Show all accounts
@@ -30,7 +31,7 @@ class AccountsController < ApplicationController
         metadata: { web_app_name: account.web_app_name }
       )
     else
-      render json: { errors: account.errors.full_messages }, status: :unprocessable_content
+      render_error(:unprocessable_content, account.errors.full_messages)
     end
   end
 
@@ -47,7 +48,7 @@ class AccountsController < ApplicationController
       )
     else
       logger.error "Update of account #{@account.web_app_name} unsuccessful."
-      render json: { errors: @account.errors.full_messages }, status: :unprocessable_content
+      render_error(:unprocessable_content, @account.errors.full_messages)
     end
   end
 
@@ -66,10 +67,10 @@ class AccountsController < ApplicationController
 
   def upload_accounts
     uploaded_file = params[:file]
-    return render json: { error: 'No file uploaded' }, status: :bad_request unless uploaded_file
+    return render_error(:bad_request, 'No file uploaded') unless uploaded_file
 
     format = detect_format(uploaded_file.content_type)
-    return render json: { error: 'Unsupported file type' }, status: :unsupported_media_type unless format
+    return render_error(:unsupported_media_type, 'Unsupported file type') unless format
 
     import_run = current_user.import_runs.create!(
       format: format,
@@ -119,7 +120,7 @@ class AccountsController < ApplicationController
     render json: result[:body], status: result[:status]
   rescue JSON::ParserError => e
     import_run.mark_failed!(e.message)
-    render json: { error: 'Invalid JSON file' }, status: :unprocessable_content
+    render_error(:unprocessable_content, 'Invalid JSON file')
   end
 
   def import_rows(rows, import_run)
@@ -175,7 +176,7 @@ class AccountsController < ApplicationController
                 import_run_id: import_run_id } }
     else
       {
-        status: :unprocessable_entity,
+        status: :unprocessable_content,
         body: { message: 'Some accounts could not be uploaded', created_count: created_count, errors: errors,
                 import_run_id: import_run_id }
       }
@@ -198,7 +199,9 @@ class AccountsController < ApplicationController
 
   def set_account
     @account = current_user.accounts.find_by(id: params[:id])
-    render json: { error: 'Account not found' }, status: :not_found unless @account
+    return if @account
+
+    render_error(:not_found, 'Account not found')
   end
 
   def account_params
