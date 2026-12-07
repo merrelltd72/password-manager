@@ -21,6 +21,6 @@ module RateLimiting
 
   def render_rate_limited(window)
     response.set_header('Retry-After', window.to_i.to_s)
-    render_error(:too_many_requests, 'To many requests. Please try again later.')
+    render_error(:too_many_requests, 'Too many requests. Please try again later.')
   end
 end

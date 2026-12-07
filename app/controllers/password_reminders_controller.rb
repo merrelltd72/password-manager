@@ -9,8 +9,9 @@ class PasswordRemindersController < ApplicationController
 
   def show
     @password_reminder = current_user.password_reminders.find_by(id: params[:id])
-    render json: @password_reminder, status: :ok if @password_reminder
     render_error(:not_found, 'Password reminder not found') unless @password_reminder
+
+    render json: @password_reminder, status: :ok
   end
 
   def create

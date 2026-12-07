@@ -199,7 +199,9 @@ class AccountsController < ApplicationController
 
   def set_account
     @account = current_user.accounts.find_by(id: params[:id])
-    render_error(:not_found, 'Account not found') unless @account
+    return if @account
+
+    render_error(:not_found, 'Account not found')
   end
 
   def account_params

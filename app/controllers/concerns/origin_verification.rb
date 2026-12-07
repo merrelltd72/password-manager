@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
-# CSRF defense for the cookie-authenticated JSON API: reject state-changing
-# requests whose Origin (or Sec-Fetch-Site) shows they came from another site.
-
+# CSRF defense for the cookie-authenticated JSON API: state-changing requests
+# must prove they came from a trusted origin. A request with no Origin header is
+# accepted only when the browser marks it same-origin via Sec-Fetch-Site; a
+# request carrying neither header is rejected.
 module OriginVerification
   extend ActiveSupport::Concern
 
@@ -18,12 +19,12 @@ module OriginVerification
     return unless UNSAFE_METHODS.include?(request.request_method)
     return if trusted_origin?
 
-    render_error(:forbidden, 'invalid request origin')
+    render_error(:forbidden, 'Invalid request origin')
   end
 
   def trusted_origin?
     origin = request.origin
-    return request.headers['Sec-Fetch-Site'] != 'cross-site' if origin.blank?
+    return request.headers['Sec-Fetch-Site'] == 'same-origin' if origin.blank?
 
     origin == request.base_url || Rails.configuration.x.allowed_origins.include?(origin)
   end

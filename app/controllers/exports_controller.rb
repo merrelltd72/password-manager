@@ -25,6 +25,8 @@ class ExportsController < ApplicationController
   end
 
   def download
+    return render_error(:forbidden, 'Download token required') unless valid_download_token?
+
     unless ActiveSupport::SecurityUtils.secure_compare(params[:token].to_s, @export_run.download_token.to_s)
       return render_error(:forbidden, 'Invalid download token') # now always required
     end
@@ -60,7 +62,9 @@ class ExportsController < ApplicationController
 
   def set_export_run
     @export_run = current_user.export_runs.find_by(id: params.expect(:id))
-    render_error(:not_found, 'Export not found') unless @export_run
+    return if @export_run
+
+    render_error(:not_found, 'Export not found')
   end
 
   def serialize_export(run)
@@ -84,5 +88,14 @@ class ExportsController < ApplicationController
     return nil if run.expires_at.present? && run.expires_at.past?
 
     "/exports/#{run.id}/download?token=#{run.download_token}"
+  end
+
+  def valid_download_token?
+    supplied_token = params[:token]
+    expected_token = @export_run.download_token
+
+    supplied_token.is_a?(String) && supplied_token.present? && expected_token.is_a?(String) && expected_token.present? && ActiveSupport::SecurityUtils.secure_compare(
+      supplied_token, expected_token
+    )
   end
 end
