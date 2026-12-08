@@ -7,6 +7,7 @@ class ExportRun < ApplicationRecord
   enum :status, { pending: 0, in_progress: 1, completed: 2, failed: 3 }
 
   validates :format, presence: true, inclusion: { in: %w[csv xlsx json] }
+  validates :download_token, presence: true
 
   before_validation :assign_download_token, on: :create
 
