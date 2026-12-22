@@ -1,0 +1,12 @@
+export_cleanup:
+  cron: "0 * * * *" # Runs hourly on the hour
+  class: "Exports::CleanupExpiredJob"
+  active_job: true # it's an ActiveJob, not a plain Sidekiq job
+  queue: low
+  description: "Delete export files past their 7-day expiry"
+
+password_reminder_sweep:
+  cron: "*/15 * * * *" # Runs every 15 minutes
+  class: "PasswordReminderWorker"
+  queue: default
+  description: "Safety net: deliver due reminders whose scheduled job was lost"

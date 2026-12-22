@@ -46,6 +46,10 @@ gem 'rack-cors'
 
 gem 'sidekiq'
 
+# Sidekiq-Cron runs a thread alongside Sidekiq workers to schedule jobs at specified times
+# (using cron notation * * * * * or natural language) https://github.com/sidekiq-cron/sidekiq-cron
+gem 'sidekiq-cron'
+
 # A Scope & Engine based, clean, powerful, customizable and sophisticated paginator for modern web app frameworks and
 # ORMs https://github.com/kaminari/kaminari
 gem 'kaminari'
@@ -71,7 +75,8 @@ gem 'tzinfo-data', platforms: %i[windows jruby]
 # Reduces boot times through caching; required in config/boot.rb
 gem 'bootsnap', require: false
 
-# Caxlsx is the community maintained fork of axlsx. Axlsx is an Office Open XML Spreadsheet generator for the Ruby programming language. https://github.com/caxlsx/caxlsx
+# Caxlsx is the community maintained fork of axlsx. Axlsx is an Office Open XML Spreadsheet generator for the Ruby
+# programming language. https://github.com/caxlsx/caxlsx
 gem 'caxlsx', '~> 3.2'
 
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
