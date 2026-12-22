@@ -25,12 +25,9 @@ class ExportsController < ApplicationController
   end
 
   def download
-    return render_error(:forbidden, 'Download token required') unless valid_download_token?
-
-    unless ActiveSupport::SecurityUtils.secure_compare(params[:token].to_s, @export_run.download_token.to_s)
-      return render_error(:forbidden, 'Invalid download token') # now always required
-    end
+    return render_error(:forbidden, 'Invalid download token') unless valid_download_token?
     return render_error(:not_found, 'Export not ready') unless @export_run.completed?
+
     return render_error(:gone, 'Export expired') if @export_run.expires_at&.past?
     if @export_run.file_path.blank? || !File.exist?(@export_run.file_path)
       return render_error(:not_found,

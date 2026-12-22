@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_03_023429) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_040536) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -53,7 +53,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_023429) do
     t.integer "status", default: 0, null: false
     t.string "format", null: false
     t.string "file_path"
-    t.string "download_token"
+    t.string "download_token", null: false
     t.datetime "expires_at"
     t.integer "record_count", default: 0, null: false
     t.text "error_message"
