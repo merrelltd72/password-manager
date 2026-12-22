@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require 'sidekiq/web'
-
 Rails.application.routes.draw do
   # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
 
@@ -55,6 +53,9 @@ Rails.application.routes.draw do
 
   # Action Cable route for WebSocket connections
   mount ActionCable.server => '/cable'
+
+  # Sidekiq dashboard (HTTP basic auth, configured in config/initializers/sidekiq.rb)
+  mount Sidekiq::Web => '/sidekiq'
 
   resources :reminders, only: %i[index show], controller: 'password_reminders'
 
