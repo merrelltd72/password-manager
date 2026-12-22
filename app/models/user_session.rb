@@ -8,6 +8,7 @@ class UserSession < ApplicationRecord
 
   scope :active, -> { where(revoked_at: nil).where('expires_at > ?', Time.current) }
   scope :for_user, ->(user) { where(user: user) }
+  scope :expired_before, ->(time) { where(expires_at: ...time) }
 
   # Revoke every active session for a user in a single UPDATE.
   def self.revoke_all_for!(user)

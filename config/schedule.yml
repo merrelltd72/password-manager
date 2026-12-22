@@ -10,3 +10,10 @@ password_reminder_sweep:
   class: "PasswordReminderWorker"
   queue: default
   description: "Safety net: deliver due reminders whose scheduled job was lost"
+
+user_session_purge:
+  cron: "30 3 * * * America/Chicago" # Daily at 3:30 AM Central
+  class: "UserSessions::PurgeExpiredJob"
+  active_job: true
+  queue: low
+  description: "Delete user sessions that expired more than 7 days ago"
