@@ -4,14 +4,9 @@ class PasswordReminderJob
   include Sidekiq::Job
 
   def perform(reminder_id)
-    reminder = PasswordReminder.find(reminder_id)
-    return if reminder.notification_sent?
-    return if reminder.reminder_date > Date.current
+    reminder = PasswordReminder.find_by(id: reminder_id)
+    return if reminder.nil?
 
-    PasswordReminders::Delivery.broadcast(reminder)
-
-    reminder.update!(notification_sent: true)
-  rescue ActiveRecord::RecordNotFound
-    nil
+    PasswordReminders::Delivery.deliver!(reminder)
   end
 end

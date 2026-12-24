@@ -1,6 +1,10 @@
 # frozen_string_literal: true
 
 class PasswordReminder < ApplicationRecord
+  # How long after a reminder's scheduled delivery time the sweep waits before
+  # treating it as missed. Gives PasswordReminderJob first chance to deliver.
+  SWEEP_GRACE = 15.minutes
+
   belongs_to :account
   belongs_to :user
 
@@ -17,6 +21,18 @@ class PasswordReminder < ApplicationRecord
     where(notification_sent: false)
       .where(reminder_date: ..Date.current)
   }
+
+  scope :overdue, lambda { |now = Time.current|
+    now = now.in_time_zone
+    today = now.to_date
+    latest_date = now >= delivery_time_for(today) + SWEEP_GRACE ? today : today - 1
+
+    where(notification_sent: false, reminder_date: ..latest_date)
+  }
+
+  def self.delivery_time_for(date)
+    date.in_time_zone.noon
+  end
 
   def mark_notified!
     update!(notification_sent: true)

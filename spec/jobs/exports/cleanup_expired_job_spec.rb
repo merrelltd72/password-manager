@@ -80,5 +80,9 @@ RSpec.describe Exports::CleanupExpiredJob do
       expect { described_class.perform_now }.not_to raise_error
       expect(run.reload.file_path).to be_nil
     end
+
+    it 'runs on the low queue' do
+      expect(described_class.queue_name).to eq('low')
+    end
   end
 end

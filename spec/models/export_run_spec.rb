@@ -91,4 +91,18 @@ RSpec.describe ExportRun do
       expect(described_class.recent_first.last).to eq(old_run)
     end
   end
+
+  describe '.with_expired_file' do
+    it 'returns completed, expired runs that still have a file' do
+      with_file = described_class.create!(user: user, format: 'csv', status: :completed,
+                                          file_path: '/tmp/a.csv', expires_at: 1.day.ago)
+      described_class.create!(user: user, format: 'csv', status: :completed, file_path: nil, expires_at: 1.day.ago)
+      described_class.create!(user: user, format: 'csv', status: :completed,
+                              file_path: '/tmp/b.csv', expires_at: 1.day.from_now)
+      described_class.create!(user: user, format: 'csv', status: :failed, file_path: '/tmp/c.csv',
+                              expires_at: 1.day.ago)
+
+      expect(described_class.with_expired_file).to contain_exactly(with_file)
+    end
+  end
 end
