@@ -80,5 +80,50 @@ RSpec.describe Exports::CleanupExpiredJob do
       expect { described_class.perform_now }.not_to raise_error
       expect(run.reload.file_path).to be_nil
     end
+
+    it 'runs on the low queue' do
+      expect(described_class.queue_name).to eq('low')
+    end
+
+    context 'when the file cannot be deleted' do
+      def expired_run_at(path)
+        user.export_runs.create!(format: 'csv', status: :completed, file_path: path, expires_at: 2.days.ago)
+      end
+
+      it 'keeps file_path and fails the job on a permissions error' do
+        run = expired_run_at(Rails.root.join('tmp', 'exports', user.id.to_s, 'locked.csv').to_s)
+        allow(File).to receive(:delete).with(run.file_path).and_raise(Errno::EACCES)
+
+        expect { described_class.perform_now }.to raise_error(described_class::CleanupError, /#{run.id}/)
+        expect(run.reload.file_path).to be_present
+      end
+
+      it 'keeps file_path when a directory sits at file_path' do
+        dir = Rails.root.join('tmp', 'exports', user.id.to_s, 'not-a-file').to_s
+        FileUtils.mkdir_p(dir)
+        run = expired_run_at(dir)
+
+        expect { described_class.perform_now }.to raise_error(described_class::CleanupError)
+        expect(run.reload.file_path).to eq(dir)
+        expect(Dir.exist?(dir)).to be(true)
+      ensure
+        FileUtils.rm_rf(dir)
+      end
+
+      it 'still cleans up the other runs before failing' do
+        good_path = Rails.root.join('tmp', 'exports', user.id.to_s, 'good.csv').to_s
+        FileUtils.mkdir_p(File.dirname(good_path))
+        File.write(good_path, 'x')
+        good = expired_run_at(good_path)
+        bad = expired_run_at(Rails.root.join('tmp', 'exports', user.id.to_s, 'bad.csv').to_s)
+        allow(File).to receive(:delete).and_call_original
+        allow(File).to receive(:delete).with(bad.file_path).and_raise(Errno::EACCES)
+
+        expect { described_class.perform_now }.to raise_error(described_class::CleanupError)
+        expect(good.reload.file_path).to be_nil
+        expect(File.exist?(good_path)).to be(false)
+        expect(bad.reload.file_path).to be_present
+      end
+    end
   end
 end

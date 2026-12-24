@@ -59,4 +59,38 @@ RSpec.describe PasswordReminder do
       expect(reminder.reload.notification_sent).to be(true)
     end
   end
+
+  describe '.overdue' do
+    def reminder_dated(date)
+      described_class.create!(account: account, user: user, reminder_date: Date.current + 1.day).tap do |reminder|
+        reminder.update_column(:reminder_date, date)
+      end
+    end
+
+    let(:today) { Date.new(2027, 3, 10) }
+
+    it 'excludes reminders dated today until noon plus the grace period' do
+      travel_to(Time.zone.local(2027, 3, 10, 12, 14, 59)) do
+        reminder = reminder_dated(today)
+        expect(described_class.overdue).not_to include(reminder)
+      end
+    end
+
+    it 'includes reminders dated today from noon plus the grace period' do
+      travel_to(Time.zone.local(2027, 3, 10, 12, 15)) do
+        reminder = reminder_dated(today)
+        expect(described_class.overdue).to include(reminder)
+      end
+    end
+
+    it 'includes unsent reminders from earlier days and excludes sent ones' do
+      travel_to(Time.zone.local(2027, 3, 10, 8, 0)) do
+        overdue = reminder_dated(today - 1)
+        sent = reminder_dated(today - 1)
+        sent.update_column(:notification_sent, true)
+
+        expect(described_class.overdue).to contain_exactly(overdue)
+      end
+    end
+  end
 end

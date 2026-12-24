@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
-# Model representing an export operation initiated by a user, tracking its status, format, and associated metadata for file generation and download.
+# Model representing an export operation initiated by a user, tracking its status,
+# format, and associated metadata for file generation and download.
 class ExportRun < ApplicationRecord
   belongs_to :user
 
@@ -14,6 +15,7 @@ class ExportRun < ApplicationRecord
   after_destroy_commit :remove_file
 
   scope :recent_first, -> { order(created_at: :desc) }
+  scope :with_expired_file, -> { completed.where(expires_at: ...Time.current).where.not(file_path: nil) }
 
   def mark_processing!
     update!(
