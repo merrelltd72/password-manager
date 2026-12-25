@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_041736) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_25_221802) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -94,6 +94,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_041736) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "repeat", default: "none", null: false
+    t.date "repeat_anchor_date", null: false
     t.index ["account_id"], name: "index_password_reminders_on_account_id"
     t.index ["reminder_date"], name: "index_password_reminders_pending_due", where: "(notification_sent = false)"
     t.index ["user_id", "reminder_date"], name: "index_password_reminders_pending_by_user", where: "(notification_sent = false)"

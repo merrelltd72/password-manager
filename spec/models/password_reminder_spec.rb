@@ -113,4 +113,63 @@ RSpec.describe PasswordReminder do
       expect(reminder).not_to be_valid
     end
   end
+
+  describe 'recurrence' do
+    before { travel_to(Time.zone.local(2027, 1, 30, 10, 0)) }
+
+    def reminder_on(date, repeat:)
+      described_class.create!(account: account, user: user, reminder_date: date, repeat: repeat)
+    end
+
+    it 'anchors new reminders on their reminder_date' do
+      reminder = reminder_on(Date.new(2027, 1, 31), repeat: 'monthly')
+
+      expect(reminder.repeat_anchor_date).to eq(Date.new(2027, 1, 31))
+    end
+
+    it 'returns nil for reminders that do not repeat' do
+      reminder = reminder_on(Date.new(2027, 1, 31), repeat: 'none')
+
+      expect(reminder.next_occurrence).to be_nil
+    end
+
+    it 'steps weekly, monthly and quarterly from the reminder date' do
+      next_dates = %w[weekly monthly quarterly].map do |repeat|
+        reminder_on(Date.new(2027, 1, 31), repeat: repeat).next_occurrence
+      end
+
+      expect(next_dates).to eq([Date.new(2027, 2, 7), Date.new(2027, 2, 28), Date.new(2027, 4, 30)])
+    end
+
+    it 'keeps the anchor day of month after a short month' do
+      reminder = reminder_on(Date.new(2027, 1, 31), repeat: 'monthly')
+      occurrences = []
+
+      3.times do
+        travel_to(reminder.reminder_date.in_time_zone.noon)
+        reminder.advance_to_next_occurrence!
+        occurrences << reminder.reminder_date
+      end
+
+      expect(occurrences).to eq([Date.new(2027, 2, 28), Date.new(2027, 3, 31), Date.new(2027, 4, 30)])
+    end
+
+    it 'skips occurrences that were missed' do
+      reminder = reminder_on(Date.new(2027, 2, 1), repeat: 'weekly')
+      travel_to(Time.zone.local(2027, 3, 10, 13, 0))
+
+      expect(reminder.next_occurrence).to eq(Date.new(2027, 3, 15))
+    end
+
+    it 'leaves the anchor unchanged when moving to the next occurrence' do
+      reminder = reminder_on(Date.new(2027, 1, 31), repeat: 'monthly')
+      travel_to(Time.zone.local(2027, 1, 31, 12, 0))
+
+      reminder.advance_to_next_occurrence!
+
+      expect(reminder.reload).to have_attributes(reminder_date: Date.new(2027, 2, 28),
+                                                 repeat_anchor_date: Date.new(2027, 1, 31),
+                                                 notification_sent: false)
+    end
+  end
 end
