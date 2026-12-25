@@ -51,5 +51,19 @@ RSpec.describe PasswordRemindersChannel do
 
       expect(transmissions.last).to eq('error' => 'Account not found or does not belong to the current user')
     end
+
+    it 'fills reminder_date and repeat from the preferences when omitted' do
+      allow(PasswordReminders::Delivery).to receive(:schedule)
+      allow(PasswordReminders::Delivery).to receive(:broadcast)
+      travel_to(Time.zone.local(2027, 3, 10, 10, 0))
+      user.user_preference.update!(timezone: 'UTC', reminder_defaults: { lead_days: 4, repeat: 'quarterly' })
+
+      subscribe
+      perform :create, { account_id: account.id }
+
+      reminder = PasswordReminder.order(:id).last
+      expect(reminder.reminder_date).to eq(Date.new(2027, 3, 14))
+      expect(reminder.repeat).to eq('quarterly')
+    end
   end
 end

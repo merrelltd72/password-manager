@@ -93,4 +93,24 @@ RSpec.describe PasswordReminder do
       end
     end
   end
+
+  describe 'repeat' do
+    it "defaults to 'none'" do
+      reminder = described_class.create!(account: account, user: user, reminder_date: Date.current + 1.day)
+
+      expect(reminder.repeat).to eq('none')
+    end
+
+    it 'accepts every REPEAT_VALUES entry and rejects anything else' do
+      reminder = described_class.new(account: account, user: user, reminder_date: Date.current + 1.day)
+
+      described_class::REPEAT_VALUES.each do |value|
+        reminder.repeat = value
+        expect(reminder).to be_valid
+      end
+
+      reminder.repeat = 'daily'
+      expect(reminder).not_to be_valid
+    end
+  end
 end

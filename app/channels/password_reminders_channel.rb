@@ -8,13 +8,12 @@ class PasswordRemindersChannel < ApplicationCable::Channel
 
   def create(data)
     account_id = data['account_id']
-    reminder_date = data['reminder_date']
-
-    raise ArgumentError, 'Invalid data' if account_id.blank? || reminder_date.blank?
+    raise ArgumentError, 'Invalid data' if account_id.blank?
 
     account = current_user.accounts.find(account_id)
+    attrs = PasswordReminders::Defaults.apply(current_user, data.slice('reminder_date', 'repeat'))
 
-    reminder = PasswordReminder.create!(account: account, user: current_user, reminder_date: reminder_date)
+    reminder = PasswordReminder.create!(account: account, user: current_user, **attrs)
 
     PasswordReminders::Delivery.schedule(reminder)
     PasswordReminders::Delivery.broadcast(reminder)

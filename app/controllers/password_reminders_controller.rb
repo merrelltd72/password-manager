@@ -4,7 +4,7 @@
 class PasswordRemindersController < ApplicationController
   before_action :authenticate_user
   def index
-    @password_reminders = current_user.password_reminders
+    render json: current_user.password_reminders.order(:reminder_date, :id), status: :ok
   end
 
   def show
@@ -18,10 +18,8 @@ class PasswordRemindersController < ApplicationController
     account = current_user.accounts.find_by(id: password_reminder_params[:account_id])
     return render_error(:not_found, 'Account not found') unless account
 
-    @password_reminder = current_user.password_reminders.new(
-      account: account,
-      reminder_date: password_reminder_params[:reminder_date]
-    )
+    attrs = PasswordReminders::Defaults.apply(current_user, password_reminder_params.except(:account_id))
+    @password_reminder = current_user.password_reminders.new(account: account, **attrs)
 
     if @password_reminder.save
       PasswordReminders::Delivery.schedule(@password_reminder)
@@ -42,6 +40,6 @@ class PasswordRemindersController < ApplicationController
   private
 
   def password_reminder_params
-    params.expect(password_reminder: %i[account_id reminder_date])
+    params.expect(password_reminder: %i[account_id reminder_date repeat])
   end
 end
