@@ -5,11 +5,15 @@ class PasswordReminder < ApplicationRecord
   # treating it as missed. Gives PasswordReminderJob first chance to deliver.
   SWEEP_GRACE = 15.minutes
 
+  # How often a reminder repeats. Recurrence itself is not implemented yet.
+  REPEAT_VALUES = %w[none weekly monthly quarterly].freeze
+
   belongs_to :account
   belongs_to :user
 
   validates :reminder_date, presence: true
   validates :notification_sent, inclusion: [true, false]
+  validates :repeat, inclusion: { in: REPEAT_VALUES }
   validate :reminder_date_must_be_in_the_future, if: :will_save_change_to_reminder_date?
   validate :account_owned_by_user
 
