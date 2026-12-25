@@ -29,16 +29,22 @@ module PasswordReminders
     end
 
     # The only delivery path. Locks the row so the scheduled job and the sweep
-    # can't both deliver the same reminder. Returns true if this call delivered it.
+    # can't both deliver the same reminder. A repeating reminder moves to its
+    # next occurrence instead of being marked sent, and that occurrence is
+    # scheduled once the lock's transaction has committed.
+    # Returns true if this call delivered it.
     def deliver!
-      reminder.with_lock do
+      delivered = reminder.with_lock do
         next false if reminder.notification_sent? || reminder.reminder_date > Date.current
 
         broadcast
-        reminder.mark_notified!
         record_activity
+        complete_occurrence
         true
       end
+
+      schedule if delivered && reminder.repeating?
+      delivered
     end
 
     def broadcast
@@ -58,6 +64,14 @@ module PasswordReminders
     private
 
     attr_reader :reminder
+
+    def complete_occurrence
+      if reminder.repeating?
+        reminder.advance_to_next_occurrence!
+      else
+        reminder.mark_notified!
+      end
+    end
 
     def record_activity
       ActivityEvent.create!(

@@ -117,6 +117,82 @@ RSpec.describe PasswordReminders::Delivery do
     end
   end
 
+  describe '.deliver! for repeating reminders' do
+    before do
+      travel_to(Time.zone.local(2027, 3, 10, 13, 0))
+      allow(PasswordRemindersChannel).to receive(:broadcast_to)
+      allow(PasswordReminderJob).to receive(:perform_at)
+    end
+
+    def repeating_reminder(date, repeat: 'weekly')
+      reminder_dated(date).tap do |reminder|
+        reminder.update_columns(repeat: repeat, repeat_anchor_date: date)
+      end
+    end
+
+    def activity_dates(reminder)
+      ActivityEvent.where(event_type: 'reminder_completed', subject_id: reminder.id)
+                   .map { |event| event.metadata['reminder_date'] }
+    end
+
+    it 'broadcasts the delivered date, then moves to the next occurrence and schedules it' do
+      reminder = repeating_reminder(Date.new(2027, 3, 10))
+
+      expect(described_class.deliver!(reminder)).to be(true)
+
+      expect(PasswordRemindersChannel).to have_received(:broadcast_to)
+        .with(user, reminder: hash_including(reminder_date: '2027-03-10')).once
+      expect(reminder.reload).to have_attributes(reminder_date: Date.new(2027, 3, 17), notification_sent: false)
+      expect(PasswordReminderJob).to have_received(:perform_at)
+        .with(PasswordReminder.delivery_time_for(Date.new(2027, 3, 17)), reminder.id)
+    end
+
+    it 'records the activity event with the delivered date' do
+      reminder = repeating_reminder(Date.new(2027, 3, 10), repeat: 'monthly')
+
+      described_class.deliver!(reminder)
+
+      expect(activity_dates(reminder)).to eq(['2027-03-10'])
+    end
+
+    it 'delivers an overdue reminder once and skips to the first future occurrence' do
+      reminder = repeating_reminder(Date.new(2027, 2, 1))
+
+      described_class.deliver!(reminder)
+
+      expect(PasswordRemindersChannel).to have_received(:broadcast_to).once
+      expect(reminder.reload.reminder_date).to eq(Date.new(2027, 3, 15))
+    end
+
+    it 'does not reschedule a reminder that does not repeat' do
+      reminder = repeating_reminder(Date.new(2027, 3, 10), repeat: 'none')
+
+      described_class.deliver!(reminder)
+
+      expect(reminder.reload.notification_sent).to be(true)
+      expect(PasswordReminderJob).not_to have_received(:perform_at)
+    end
+
+    it 'ignores a late duplicate job once the reminder has moved forward' do
+      reminder = repeating_reminder(Date.new(2027, 3, 10))
+
+      2.times { PasswordReminderJob.new.perform(reminder.id) }
+      PasswordReminderWorker.new.perform
+
+      expect(PasswordRemindersChannel).to have_received(:broadcast_to).once
+      expect(activity_dates(reminder)).to eq(['2027-03-10'])
+    end
+
+    it 'leaves the reminder unchanged and unscheduled when the broadcast fails' do
+      reminder = repeating_reminder(Date.new(2027, 3, 10))
+      allow(PasswordRemindersChannel).to receive(:broadcast_to).and_raise(Redis::CannotConnectError)
+
+      expect { described_class.deliver!(reminder) }.to raise_error(Redis::CannotConnectError)
+      expect(reminder.reload.reminder_date).to eq(Date.new(2027, 3, 10))
+      expect(PasswordReminderJob).not_to have_received(:perform_at)
+    end
+  end
+
   describe 'job and sweep together' do
     it 'delivers a reminder exactly once when both paths run' do
       allow(PasswordRemindersChannel).to receive(:broadcast_to)
