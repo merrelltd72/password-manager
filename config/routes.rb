@@ -57,7 +57,7 @@ Rails.application.routes.draw do
   # Sidekiq dashboard (HTTP basic auth, configured in config/initializers/sidekiq.rb)
   mount Sidekiq::Web => '/sidekiq'
 
-  resources :reminders, only: %i[index show], controller: 'password_reminders'
+  resources :reminders, only: %i[index show update destroy], controller: 'password_reminders'
 
   root to: 'reminders#index'
 end
